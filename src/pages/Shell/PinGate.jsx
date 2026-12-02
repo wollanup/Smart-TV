@@ -13,6 +13,8 @@ import { getStore } from '../../state/store.js'
 import { getApiKey } from '../../services/jellyfinApi.js'
 import { rememberSignInPin, signInPinRemembered } from '../../services/serverPinApi.js'
 import { router } from '../../app/router.js'
+import { digitOf } from '../../utils/keys.js'
+import { enterAction, eraseDigit, typeDigit } from './pinEntry.js'
 
 // While the number pad is up the card moves to the top and the checkbox and buttons step aside,
 // since the pad's own Done submits. The card draws in the overNav layer after the keyboard, so it
@@ -218,13 +220,35 @@ export default function PinGate(props) {
       }}
       onEnter={() => {
         if (wake()) return true
-        if (focusId() === 'input') openKeyboard()
-        else if (focusId() === 'remember') setRemember(!remember())
+        // OK on a whole PIN unlocks it, and on a shorter one opens the pad to type it.
+        if (focusId() === 'input') {
+          if (enterAction(pin()) === 'unlock') unlock()
+          else openKeyboard()
+        } else if (focusId() === 'remember') setRemember(!remember())
         else if (focusId() === 'unlock') unlock()
         else forgot()
         return true
       }}
-      onBack={() => true}
+      // The gate can't be left, so Back only takes the last typed digit away.
+      onBack={() => {
+        if (!busy && pin()) batch(() => {
+          onKeyboardChange(eraseDigit(pin()))
+          setFocusId('input')
+        })
+        return true
+      }}
+      // The remote's number keys type the PIN straight into the field, wherever focus is, without
+      // opening the pad. While the pad or the TV's keyboard is up, those get the keys first.
+      onKeyPress={(e) => {
+        const digit = digitOf(e)
+        if (!digit || busy || keyboardOpen()) return false
+        wake()
+        batch(() => {
+          onKeyboardChange(typeDigit(pin(), digit))
+          setFocusId('input')
+        })
+        return true
+      }}
     >
       <view ref={own} width={1} height={1} />
       <Keyboard
