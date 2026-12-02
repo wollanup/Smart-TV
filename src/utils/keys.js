@@ -1,5 +1,5 @@
 /* global tizen */
-import {getPlatform} from '../platform';
+import {getPlatform} from '../platform.js';
 
 const STANDARD_KEYS = {
 	UP: 38,
